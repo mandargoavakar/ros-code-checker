@@ -1,0 +1,74 @@
+
+<!DOCTYPE html>
+<html>
+<head>
+    <title>Robotic Arm Dashboard</title>
+    <style>
+        body { font-family: sans-serif; padding: 40px; background: #f0f2f5; }
+        .box { background: white; padding: 20px; border-radius: 8px; max-width: 600px; margin: auto; box-shadow: 0 4px 12px rgba(0,0,0,0.1); }
+        h1 { text-align: center; color: #333; }
+        button { width: 100%; padding: 10px; margin-top: 10px; background: #007bff; color: white; border: none; border-radius: 4px; cursor: pointer; }
+        button:disabled { background: #ccc; }
+        #report { margin-top: 20px; white-space: pre-wrap; background: #fafafa; padding: 10px; border: 1px solid #ddd; }
+        .error { color: red; }
+        .success { color: green; }
+    </style>
+</head>
+<body>
+    <div class="box">
+        <h1>🤖 ROS Code Checker</h1>
+        <p>Select your ROS Package (.zip) to test:</p>
+        <input type="file" id="fileInput">
+        <button onclick="checkCode()">Analyze Code</button>
+
+        <div id="resultSection" style="display:none;">
+            <h3>Analysis Report:</h3>
+            <div id="report"></div>
+            <button id="simBtn" onclick="runSim()" disabled>Run Simulation</button>
+            <p id="simStatus" style="text-align:center; margin-top:10px; font-weight:bold;"></p>
+        </div>
+    </div>
+
+    <script>
+        async function checkCode() {
+            let fileInput = document.getElementById("fileInput");
+            if(fileInput.files.length === 0) { alert("Please select a file first!"); return; }
+
+            let formData = new FormData();
+            formData.append("file", fileInput.files[0]);
+            
+            document.getElementById("report").innerText = "Analyzing...";
+            document.getElementById("resultSection").style.display = "block";
+
+            try {
+                let res = await fetch('/upload', { method: "POST", body: formData });
+                if (!res.ok) throw new Error("Server Error");
+                let data = await res.json();
+                
+                let text = "";
+                if(data.errors && data.errors.length > 0) {
+                    text += "❌ ERRORS:\n" + data.errors.join("\n");
+                    document.getElementById("simBtn").disabled = true;
+                    document.getElementById("simBtn").style.background = "#ccc";
+                } else {
+                    text += "✅ Code Validated Successfully!\n";
+                    document.getElementById("simBtn").disabled = false;
+                    document.getElementById("simBtn").style.background = "#28a745";
+                }
+                if(data.warnings && data.warnings.length > 0) text += "\n\n⚠️ WARNINGS:\n" + data.warnings.join("\n");
+                
+                document.getElementById("report").innerText = text;
+            } catch (e) {
+                document.getElementById("report").innerText = "❌ Error connecting to server. Is python app.py running?";
+            }
+        }
+
+        async function runSim() {
+            document.getElementById("simStatus").innerText = "🚀 Requesting Simulation...";
+            let res = await fetch('/simulate', { method: "POST" });
+            let data = await res.json();
+            document.getElementById("simStatus").innerText = data.message;
+        }
+    </script>
+</body>
+</html>
